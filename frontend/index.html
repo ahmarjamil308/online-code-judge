@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Online Code Judge Platform</title>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
+    body { margin: 0; background: #0f172a; color: #e2e8f0; }
+    header { background: #1e293b; padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #334155; }
+    header h1 { margin: 0; font-size: 18px; color: #38bdf8; }
+    .container { max-width: 1200px; margin: 20px auto; padding: 0 16px; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 18px; margin-bottom: 16px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    input, select, textarea { width: 100%; padding: 8px 10px; margin: 6px 0 12px; background: #0f172a; color: #f8fafc; border: 1px solid #475569; border-radius: 5px; }
+    textarea { font-family: Consolas, monospace; }
+    button { background: #2563eb; color: white; border: none; padding: 8px 14px; border-radius: 5px; cursor: pointer; font-weight: 600; margin-right: 6px; }
+    button:hover { background: #1d4ed8; }
+    button.green { background: #16a34a; }
+    button.amber { background: #d97706; }
+    button.red { background: #dc2626; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
+    th, td { border: 1px solid #334155; padding: 8px; text-align: left; }
+    th { background: #0f172a; color: #94a3b8; }
+    .badge { padding: 3px 8px; border-radius: 4px; font-size: 12px; font-weight: bold; }
+    .Accepted { background: #14532d; color: #4ade80; }
+    .Wrong { background: #7f1d1d; color: #fca5a5; }
+    .hidden { display: none; }
+    .timer { font-size: 18px; font-weight: bold; color: #fbbf24; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Online Code Judge Platform</h1>
+    <div id="nav-user">
+      <span id="user-badge">Not Logged In</span>
+      <button id="logout-btn" class="red hidden" onclick="logout()">Logout</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <!-- LOGIN PORTALS -->
+    <div id="auth-view" class="grid-2">
+      <div class="card">
+        <h3>Student / Teacher Login</h3>
+        <label>Email</label>
+        <input id="login-email" value="student1@example.com" />
+        <label>Password</label>
+        <input id="login-pass" type="password" value="StudentPass123!" />
+        <button onclick="login('/api/auth/login')">Login</button>
+        <button class="amber" onclick="requestReset()">Forgot Password</button>
+        <p id="login-msg" style="color:#fca5a5;"></p>
+        <hr style="border-color:#334155; margin:16px 0;" />
+        <h4>New Student Registration</h4>
+        <input id="reg-name" placeholder="Full Name" />
+        <input id="reg-email" placeholder="Email" />
+        <input id="reg-pass" type="password" placeholder="Password" />
+        <button class="green" onclick="registerUser()">Register</button>
+      </div>
+
+      <div class="card" style="border-color:#f59e0b;">
+        <h3 style="color:#fbbf24;">Separate Admin Login Portal</h3>
+        <p style="font-size:13px; color:#94a3b8;">Restricted access for platform administrators only.</p>
+        <label>Admin Email</label>
+        <input id="admin-email" value="admin@example.com" />
+        <label>Admin Password</label>
+        <input id="admin-pass" type="password" value="AdminPass123!" />
+        <button class="amber" onclick="login('/api/auth/admin-login')">Admin Sign In</button>
+        <p id="admin-msg" style="color:#fca5a5;"></p>
+      </div>
+    </div>
+
+    <!-- ADMIN DASHBOARD -->
+    <div id="admin-view" class="hidden">
+      <div class="card">
+        <h3>Submission Queue Status</h3>
+        <div id="queue-stats" style="font-size:15px;">Loading...</div>
+        <button style="margin-top:10px;" onclick="loadAdminData()">Refresh Queue & Users</button>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <h3>Create Teacher / Student Account</h3>
+          <input id="new-u-name" placeholder="Full Name" />
+          <input id="new-u-email" placeholder="Email" />
+          <input id="new-u-pass" placeholder="Password" value="Pass123!" />
+          <select id="new-u-role">
+            <option value="teacher">Teacher (Judge)</option>
+            <option value="student">Student</option>
+          </select>
+          <button class="green" onclick="createAccount()">Create Account</button>
+        </div>
+        <div class="card">
+          <h3>Manage Accounts</h3>
+          <table>
+            <thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Actions</th></tr></thead>
+            <tbody id="admin-users-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TEACHER DASHBOARD -->
+    <div id="teacher-view" class="hidden">
+      <div class="grid-2">
+        <div class="card">
+          <h3>Create Problem</h3>
+          <input id="p-slug" placeholder="Slug (e.g. multiply-two)" />
+          <input id="p-title" placeholder="Title (e.g. Multiply Two Numbers)" />
+          <textarea id="p-desc" rows="3" placeholder="Problem description..."></textarea>
+          <label>Reference Solution (Python)</label>
+          <textarea id="p-ref" rows="3">a, b = map(int, input().split())
+print(a * b)</textarea>
+          <label>Public Test Case (Input | Expected)</label>
+          <div class="grid-2">
+            <input id="p-pub-in" value="3 4" />
+            <input id="p-pub-out" value="12" />
+          </div>
+          <label>Hidden Test Case (Input | Expected)</label>
+          <div class="grid-2">
+            <input id="p-hid-in" value="10 20" />
+            <input id="p-hid-out" value="200" />
+          </div>
+          <button class="green" onclick="createProblem()">Save Draft Problem</button>
+        </div>
+
+        <div class="card">
+          <h3>Problems & AI Test Case Assistant</h3>
+          <table>
+            <thead><tr><th>Title</th><th>Ref Verified</th><th>Published</th><th>Actions</th></tr></thead>
+            <tbody id="teacher-probs-tbody"></tbody>
+          </table>
+          <div id="ai-assistant-box" class="hidden" style="margin-top:12px; padding:10px; background:#0f172a; border-radius:6px;">
+            <h4>AI Test Case Assistant Proposals</h4>
+            <div id="ai-proposals-list"></div>
+            <button class="green" onclick="approveAiCases()">Approve & Add Selected Cases</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Tests & Release Results</h3>
+        <div class="grid-2">
+          <div>
+            <input id="t-title" placeholder="Test Title" value="Quiz 1" />
+            <input id="t-code" placeholder="Access Code" value="QUIZ-101" />
+            <button onclick="createTest()">Create Test (All Published Problems)</button>
+          </div>
+          <div id="teacher-tests-list"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Student Submissions & AI Judge Assessments</h3>
+        <button onclick="loadTeacherData()">Refresh Submissions</button>
+        <table>
+          <thead><tr><th>ID</th><th>Student</th><th>Problem</th><th>Verdict</th><th>Cases</th><th>AI Judge Flag</th><th>Final Score</th><th>Actions</th></tr></thead>
+          <tbody id="teacher-subs-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- STUDENT VIEW -->
+    <div id="student-view" class="hidden">
+      <div class="card" style="display:flex; justify-content:space-between; align-items:center;">
+        <div>
+          <strong>Join Test Access Code:</strong>
+          <input id="join-code" value="CS301-2026" style="width:180px; display:inline-block; margin:0 8px;" />
+          <button onclick="joinTest()">Join Test</button>
+        </div>
+        <div class="timer" id="countdown">Time Left: 02:00:00</div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <label>Select Problem</label>
+          <select id="student-prob-select" onchange="selectProblem()"></select>
+          <h3 id="prob-title">Problem</h3>
+          <p id="prob-desc" style="white-space:pre-wrap;"></p>
+          <h4>Public Sample Test Cases</h4>
+          <div id="public-cases-box"></div>
+        </div>
+
+        <div class="card">
+          <div style="display:flex; justify-content:space-between;">
+            <label>Language</label>
+            <span style="font-size:12px; color:#4ade80;" id="autosave-status">Autosaved</span>
+          </div>
+          <select id="lang-select" onchange="changeLanguage()">
+            <option value="python">Python 3</option>
+            <option value="cpp">C++ (GCC 13)</option>
+            <option value="java">Java 17</option>
+          </select>
+          <textarea id="code-editor" rows="14" oninput="autosaveCode()"></textarea>
+          <button class="amber" onclick="runPublicCode()">Run Public Cases</button>
+          <button class="green" onclick="submitCode()">Submit All Cases</button>
+          <div id="run-output-box" style="margin-top:12px; padding:10px; background:#0f172a; border-radius:6px;"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>My Submission History</h3>
+        <button onclick="loadStudentSubmissions()">Refresh History</button>
+        <table>
+          <thead><tr><th>ID</th><th>Problem</th><th>Lang</th><th>Status</th><th>Verdict</th><th>Passed Cases</th><th>Score</th></tr></thead>
+          <tbody id="student-subs-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+<script>
+let token = localStorage.getItem('token') || '';
+let currentUser = JSON.parse(localStorage.getItem('user') || 'null');
+let currentProblems = [];
+let activeProblem = null;
+let activeTestId = null;
+let aiProposalProbId = null;
+let aiProposedCases = [];
+
+function apiHeaders() {
+  return { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token };
+}
+
+async function login(endpoint) {
+  const isAdmin = endpoint.includes('admin');
+  const email = document.getElementById(isAdmin ? 'admin-email' : 'login-email').value;
+  const password = document.getElementById(isAdmin ? 'admin-pass' : 'login-pass').value;
+  const res = await fetch(endpoint, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({email, password}) });
+  const data = await res.json();
+  if (!res.ok) {
+    document.getElementById(isAdmin ? 'admin-msg' : 'login-msg').innerText = data.detail || 'Login failed';
+    return;
+  }
+  token = data.access_token;
+  currentUser = data;
+  localStorage.setItem('token', token);
+  localStorage.setItem('user', JSON.stringify(data));
+  initApp();
+}
+
+async function registerUser() {
+  const res = await fetch('/api/auth/register', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({
+      full_name: document.getElementById('reg-name').value,
+      email: document.getElementById('reg-email').value,
+      password: document.getElementById('reg-pass').value
+    })
+  });
+  const data = await res.json();
+  alert(data.message || data.detail);
+}
+
+async function requestReset() {
+  const email = document.getElementById('login-email').value;
+  const res = await fetch('/api/auth/password-reset/request', {
+    method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({email})
+  });
+  const data = await res.json();
+  alert(data.message);
+}
+
+function logout() {
+  localStorage.clear();
+  location.reload();
+}
+
+function initApp() {
+  if (!token || !currentUser) return;
+  document.getElementById('auth-view').classList.add('hidden');
+  document.getElementById('logout-btn').classList.remove('hidden');
+  document.getElementById('user-badge').innerText = `${currentUser.full_name} (${currentUser.role.toUpperCase()})`;
+
+  if (currentUser.role === 'admin') {
+    document.getElementById('admin-view').classList.remove('hidden');
+    loadAdminData();
+  } else if (currentUser.role === 'teacher') {
+    document.getElementById('teacher-view').classList.remove('hidden');
+    loadTeacherData();
+  } else {
+    document.getElementById('student-view').classList.remove('hidden');
+    loadStudentProblems();
+    loadStudentSubmissions();
+    startTimer(7200);
+  }
+}
+
+// ADMIN
+async function loadAdminData() {
+  const qRes = await fetch('/api/admin/queue-status', { headers: apiHeaders() });
+  const q = await qRes.json();
+  document.getElementById('queue-stats').innerText =
+    `Redis Pending: ${q.redis_queue_length} | Queued: ${q.queued} | Running: ${q.running} | Completed: ${q.completed}`;
+
+  const uRes = await fetch('/api/admin/users', { headers: apiHeaders() });
+  const users = await uRes.json();
+  document.getElementById('admin-users-tbody').innerHTML = users.map(u => `
+    <tr>
+      <td>${u.id}</td><td>${u.full_name}</td><td>${u.email}</td><td>${u.role}</td>
+      <td>${u.is_active ? 'Active' : 'Deactivated'}</td>
+      <td>
+        <button class="amber" onclick="toggleUser(${u.id}, ${!u.is_active})">${u.is_active ? 'Deactivate' : 'Activate'}</button>
+        <button class="red" onclick="deleteUser(${u.id})">Delete</button>
+      </td>
+    </tr>
+  `).join('');
+}
+
+async function createAccount() {
+  await fetch('/api/admin/users', {
+    method: 'POST', headers: apiHeaders(),
+    body: JSON.stringify({
+      full_name: document.getElementById('new-u-name').value,
+      email: document.getElementById('new-u-email').value,
+      password: document.getElementById('new-u-pass').value,
+      role: document.getElementById('new-u-role').value
+    })
+  });
+  loadAdminData();
+}
+
+async function toggleUser(id, active) {
+  await fetch(`/api/admin/users/${id}`, { method: 'PATCH', headers: apiHeaders(), body: JSON.stringify({is_active: active}) });
+  loadAdminData();
+}
+
+async function deleteUser(id) {
+  await fetch(`/api/admin/users/${id}`, { method: 'DELETE', headers: apiHeaders() });
+  loadAdminData();
+}
+
+// TEACHER
+async function loadTeacherData() {
+  const pRes = await fetch('/api/teacher/problems', { headers: apiHeaders() });
+  const probs = await pRes.json();
+  document.getElementById('teacher-probs-tbody').innerHTML = probs.map(p => `
+    <tr>
+      <td>${p.title} (${p.public_cases} pub / ${p.hidden_cases} hid)</td>
+      <td>${p.reference_verified ? 'Yes' : 'No'}</td>
+      <td>${p.is_published ? 'Published' : 'Draft'}</td>
+      <td>
+        <button class="amber" onclick="verifyRef(${p.id})">Verify Ref</button>
+        <button class="green" onclick="publishProb(${p.id})">Publish</button>
+        <button onclick="proposeAi(${p.id})">AI Cases</button>
+      </td>
+    </tr>
+  `).join('');
+
+  const tRes = await fetch('/api/teacher/tests', { headers: apiHeaders() });
+  const tests = await tRes.json();
+  document.getElementById('teacher-tests-list').innerHTML = tests.map(t => `
+    <div style="margin-bottom:8px;">
+      <strong>${t.title}</strong> (Code: ${t.access_code}) - Released: ${t.results_released}
+      <button class="green" onclick="releaseResults(${t.id})">Release Results</button>
+    </div>
+  `).join('');
+
+  const sRes = await fetch('/api/teacher/submissions', { headers: apiHeaders() });
+  const subs = await sRes.json();
+  document.getElementById('teacher-subs-tbody').innerHTML = subs.map(s => `
+    <tr>
+      <td>${s.id}</td><td>${s.student_name}</td><td>${s.problem_title}</td>
+      <td>${s.verdict}</td><td>${s.passed_cases}/${s.total_cases}</td>
+      <td>${s.ai_feedback ? `${s.ai_feedback.verdict} (hardcoded: ${s.ai_feedback.hardcoded}) - ${s.ai_feedback.summary}` : 'N/A'}</td>
+      <td>${s.final_score}</td>
+      <td>
+        <button class="amber" onclick="rejudge(${s.id})">Rejudge</button>
+        <button onclick="overrideScore(${s.id})">Override</button>
+      </td>
+    </tr>
+  `).join('');
+}
+
+async function createProblem() {
+  await fetch('/api/teacher/problems', {
+    method: 'POST', headers: apiHeaders(),
+    body: JSON.stringify({
+      slug: document.getElementById('p-slug').value,
+      title: document.getElementById('p-title').value,
+      description: document.getElementById('p-desc').value,
+      reference_solution: document.getElementById('p-ref').value,
+      test_cases: [
+        { input_data: document.getElementById('p-pub-in').value, expected_output: document.getElementById('p-pub-out').value, is_public: true, points: 50 },
+        { input_data: document.getElementById('p-hid-in').value, expected_output: document.getElementById('p-hid-out').value, is_public: false, points: 50 }
+      ]
+    })
+  });
+  loadTeacherData();
+}
+
+async function verifyRef(id) {
+  const res = await fetch(`/api/teacher/problems/${id}/verify-reference`, { method: 'POST', headers: apiHeaders() });
+  const data = await res.json();
+  alert(`Reference Check: ${data.verdict} (${data.passed_cases}/${data.total_cases})`);
+  loadTeacherData();
+}
+
+async function publishProb(id) {
+  const res = await fetch(`/api/teacher/problems/${id}/publish`, { method: 'POST', headers: apiHeaders() });
+  const data = await res.json();
+  if (!res.ok) alert(data.detail);
+  loadTeacherData();
+}
+
+async function proposeAi(id) {
+  aiProposalProbId = id;
+  const res = await fetch(`/api/teacher/problems/${id}/ai-propose-cases`, { method: 'POST', headers: apiHeaders(), body: JSON.stringify({count: 3}) });
+  const data = await res.json();
+  aiProposedCases = data.proposals;
+  document.getElementById('ai-assistant-box').classList.remove('hidden');
+  document.getElementById('ai-proposals-list').innerHTML = aiProposedCases.map((c, idx) =>
+    `<div><input type="checkbox" checked id="aic-${idx}" style="width:auto;" /> Input: <code>${c.input_data}</code> ? Expected (from ref): <code>${c.expected_output}</code></div>`
+  ).join('');
+}
+
+async function approveAiCases() {
+  const selected = aiProposedCases.filter((_, idx) => document.getElementById(`aic-${idx}`).checked);
+  await fetch(`/api/teacher/problems/${aiProposalProbId}/approve-cases`, { method: 'POST', headers: apiHeaders(), body: JSON.stringify(selected) });
+  document.getElementById('ai-assistant-box').classList.add('hidden');
+  loadTeacherData();
+}
+
+async function createTest() {
+  const pRes = await fetch('/api/teacher/problems', { headers: apiHeaders() });
+  const probs = await pRes.json();
+  const ids = probs.filter(p => p.is_published).map(p => p.id);
+  await fetch('/api/teacher/tests', {
+    method: 'POST', headers: apiHeaders(),
+    body: JSON.stringify({
+      slug: 'test-' + Date.now(),
+      title: document.getElementById('t-title').value,
+      access_code: document.getElementById('t-code').value,
+      problem_ids: ids
+    })
+  });
+  loadTeacherData();
+}
+
+async function releaseResults(testId) {
+  const res = await fetch(`/api/teacher/tests/${testId}/release-results`, { method: 'POST', headers: apiHeaders() });
+  const data = await res.json();
+  alert(data.message);
+  loadTeacherData();
+}
+
+async function rejudge(subId) {
+  await fetch(`/api/teacher/submissions/${subId}/rejudge`, { method: 'POST', headers: apiHeaders() });
+  setTimeout(loadTeacherData, 2000);
+}
+
+async function overrideScore(subId) {
+  const val = prompt('Enter override score (0-100):');
+  if (val !== null) {
+    await fetch(`/api/teacher/submissions/${subId}/override`, { method: 'POST', headers: apiHeaders(), body: JSON.stringify({override_score: parseFloat(val)}) });
+    loadTeacherData();
+  }
+}
+
+// STUDENT
+async function loadStudentProblems() {
+  const res = await fetch('/api/student/problems', { headers: apiHeaders() });
+  currentProblems = await res.json();
+  const sel = document.getElementById('student-prob-select');
+  sel.innerHTML = currentProblems.map(p => `<option value="${p.id}">${p.title}</option>`).join('');
+  if (currentProblems.length) selectProblem();
+}
+
+async function joinTest() {
+  const code = document.getElementById('join-code').value;
+  const res = await fetch('/api/student/tests/join', { method: 'POST', headers: apiHeaders(), body: JSON.stringify({access_code: code}) });
+  const data = await res.json();
+  if (!res.ok) { alert(data.detail); return; }
+  activeTestId = data.id;
+  alert(`Joined Test: ${data.title} (${data.duration_minutes} mins)`);
+  startTimer(data.duration_minutes * 60);
+}
+
+async function selectProblem() {
+  const id = document.getElementById('student-prob-select').value;
+  const res = await fetch(`/api/student/problems/${id}`, { headers: apiHeaders() });
+  activeProblem = await res.json();
+  document.getElementById('prob-title').innerText = activeProblem.title;
+  document.getElementById('prob-desc').innerText = activeProblem.description;
+  document.getElementById('public-cases-box').innerHTML = activeProblem.public_test_cases.map(tc => `
+    <div style="background:#0f172a; padding:8px; margin-bottom:6px; border-radius:4px; font-size:13px;">
+      <strong>Case #${tc.order_index}</strong><br/>
+      Input: <code>${tc.input_data}</code> | Expected: <code>${tc.expected_output}</code>
+    </div>
+  `).join('');
+  changeLanguage();
+}
+
+function changeLanguage() {
+  if (!activeProblem) return;
+  const lang = document.getElementById('lang-select').value;
+  const saved = localStorage.getItem(`draft_${activeProblem.id}_${lang}`);
+  document.getElementById('code-editor').value = saved || (activeProblem.starter_code[lang] || '');
+}
+
+function autosaveCode() {
+  if (!activeProblem) return;
+  const lang = document.getElementById('lang-select').value;
+  localStorage.setItem(`draft_${activeProblem.id}_${lang}`, document.getElementById('code-editor').value);
+  document.getElementById('autosave-status').innerText = 'Autosaved ' + new Date().toLocaleTimeString();
+}
+
+async function runPublicCode() {
+  document.getElementById('run-output-box').innerText = 'Running on public test cases...';
+  const res = await fetch('/api/student/run', {
+    method: 'POST', headers: apiHeaders(),
+    body: JSON.stringify({
+      problem_id: activeProblem.id,
+      language: document.getElementById('lang-select').value,
+      source_code: document.getElementById('code-editor').value
+    })
+  });
+  const data = await res.json();
+  document.getElementById('run-output-box').innerHTML = `
+    <strong>Run Verdict: ${data.verdict} (${data.passed_cases}/${data.total_cases} Public Cases)</strong><br/>
+    ${data.results.map(r => `Case #${r.order_index}: ${r.verdict} (Output: <code>${r.actual_output.trim()}</code>)`).join('<br/>')}
+  `;
+}
+
+async function submitCode() {
+  document.getElementById('run-output-box').innerText = 'Submitting to judge queue...';
+  const res = await fetch('/api/student/submit', {
+    method: 'POST', headers: apiHeaders(),
+    body: JSON.stringify({
+      problem_id: activeProblem.id,
+      test_id: activeTestId,
+      language: document.getElementById('lang-select').value,
+      source_code: document.getElementById('code-editor').value
+    })
+  });
+  const data = await res.json();
+  pollSubmission(data.submission_id);
+}
+
+async function pollSubmission(subId) {
+  const res = await fetch(`/api/student/submissions/${subId}`, { headers: apiHeaders() });
+  const s = await res.json();
+  if (s.status !== 'Completed') {
+    document.getElementById('run-output-box').innerText = `Submission #${subId}: ${s.status}...`;
+    setTimeout(() => pollSubmission(subId), 1200);
+  } else {
+    document.getElementById('run-output-box').innerHTML = `
+      <strong>Final Verdict: ${s.verdict}</strong> | Passed: ${s.passed_cases}/${s.total_cases} test cases | Score: ${s.final_score}<br/>
+      <span style="font-size:12px; color:#94a3b8;">(Hidden test case inputs and expected outputs are strictly hidden)</span>
+    `;
+    loadStudentSubmissions();
+  }
+}
+
+async function loadStudentSubmissions() {
+  const res = await fetch('/api/student/submissions', { headers: apiHeaders() });
+  const subs = await res.json();
+  document.getElementById('student-subs-tbody').innerHTML = subs.map(s => `
+    <tr>
+      <td>${s.id}</td><td>${s.problem_title}</td><td>${s.language}</td>
+      <td>${s.status}</td><td>${s.verdict}</td><td>${s.passed_cases}/${s.total_cases}</td><td>${s.final_score}</td>
+    </tr>
+  `).join('');
+}
+
+let timerInterval;
+function startTimer(seconds) {
+  clearInterval(timerInterval);
+  let rem = seconds;
+  timerInterval = setInterval(() => {
+    if (rem <= 0) { clearInterval(timerInterval); return; }
+    rem--;
+    const h = String(Math.floor(rem / 3600)).padStart(2, '0');
+    const m = String(Math.floor((rem % 3600) / 60)).padStart(2, '0');
+    const s = String(rem % 60).padStart(2, '0');
+    document.getElementById('countdown').innerText = `Time Left: ${h}:${m}:${s}`;
+  }, 1000);
+}
+
+initApp();
+</script>
+</body>
+</html>
