@@ -51,7 +51,7 @@ services:
     build:
       context: .
       dockerfile: backend/Dockerfile
-    command: python -c "import time; print('Worker placeholder running...'); time.sleep(999999)"
+    command: python -m app.worker
     env_file:
       - .env
     volumes:
